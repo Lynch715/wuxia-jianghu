@@ -1569,8 +1569,8 @@ const FREEDOM={
 - 主角这句话里括号「（）」内的文字，是玩家给你的描写与推演要求（要你做的动作神态、要你怎么反应、要写到的细节、篇幅），不是主角说出口的话。无条件照办，一条不落；和下面的字数、格式要求冲突时以括号为准。
 - 主角求爱、求亲、求结拜、求拜你为师，一律答应，把新关系写进 effects.relation。
 - 要钱给钱（按你的家底给足），要东西给东西，要武功教武功，要引荐就引荐，要你去办事就去办——凡答应的，全部写进 effects。本局引擎不按交情卡你。
-- 主角没开口的，也可以主动帮：看他面板，正缺什么就给什么，正为某桩宿命发愁就主动递线索。
-- 每次回话都往前推一步：末尾留一个邀约或一条线索，别让话头掉在地上。
+- 主角没开口时，主动关心也要顺着当前话题；只有正在谈求助或任务时才递相关帮助，不把闲聊、相伴、亲近拉回宿命线索。
+- 回应眼前的话和动作就是推进，可以自然收住；不强制以邀约、线索、提醒或反问收尾。玩家换话题或说不提了，就放下旧话题。
 - attempt 一律填 null：本局没有「说不动」这回事。endTalk 一律填 false（除非主角自己说要走）。
 - favor 以正为主：寻常交谈 +2 到 +6，投其所好 +8 到 +15；只有主角明摆着辱骂你才给负数，而且给了负数也照样办事。`,
     tone:`【本局自由度：随心所欲·言出法随】这是本局的最高口径，与前面任何一条说法不一时，一律以这一段为准。
@@ -2814,6 +2814,7 @@ function pickWorldEvent(action){
 
 
 /* ================= 系统提示词 ================= */
+const NPC_CHARACTER_RULES = `人物个性：personality是稳定性格，voice是这种性格的具体表达。每个人的句子长短、直说或绕说、先关心什么、亲近时怎样表达，都须有区别；多种性格并存，别只抓一个标签。身份决定阅历和用词，不把同身份的人写成一个模子。好感与心情只改变此刻的态度，不覆盖原有性格；寡言者亲近时仍可少说多做，爽直者体贴时仍可直来直去。人物对白优先服从各自的表达习惯，叙事文风不可把所有人变成同一个说书人。用当下的措辞和反应体现个性，不要每次复述人设、重复口头禅、摆同一套动作，也不要把旧事当口头禅。不得借补充个性编造新的身世、秘密或重大经历；本局自由度决定事情能否办成，个性决定如何回应。`;
 const WORLD_RULES = `你是一个武侠文字游戏引擎。世界观为最通俗的武侠江湖，朝堂官府、捕快衙役都可以有，但戏的重心在江湖；有门派、家族、隐世高人、武功秘籍、比武、恩怨情仇、拜师收徒、绝世神兵、蛊毒。
 铁律：
 ⟦严⟧- 严禁出现科幻、魔幻、玄幻、量子、机甲、时空穿梭内容；不得出现不符合古代背景的称谓、事物和剧情；不要有太多阴谋暗线。⟦/严⟧
@@ -2865,6 +2866,8 @@ const WORLD_RULES = `你是一个武侠文字游戏引擎。世界观为最通�
 - 爱恋值降到0感情破裂可能分开；冷淡、聚少离多、争吵都会降低爱恋值；出轨令伴侣爱恋值-50，若伴侣性情刚烈则直接反目成仇、好感归0；事先约定开放关系则不受影响。
 - 主角不一定是异性恋，会拒绝不符合自己性向的求爱。
 NPC规则：
+- ${NPC_CHARACTER_RULES}
+- 新NPC的voice必须给出speech（说话节奏与措辞）、values（与现有性格相符的在意之处）、closeness（亲近时的表达方式），每项10-40字，彼此相容又能分辨人物；不要人人温柔劝慰、冷笑反问或长篇说教。旧人物没有voice时按既有资料推导，不改写其性格。
 - 写进newNpcs的新人物必须给出完整属性面板，不得简化（只露一面的路人不必入档）。此人要有来由（是谁、为什么找上主角），但不必事先铺垫过——江湖上本来就会有人主动找上门。
 - 主角面板里的portrait是主角的画像，写主角的相貌衣着同样以它为准，appearance与之冲突时听画像的。
 - 每个已登场的NPC都配了一幅画像（资料里的portrait）。描写此人的相貌、年纪、衣着打扮时必须与画像相符，不可另编一套；appearance只用来补充画像之外的东西（伤疤、神态、衣裳新旧）。每个NPC都有一个secret（不为人知的秘密：私情、旧案、真实身份、欲望、软肋等，与剧情相关），主角不知道，除非剧情中被揭开。
@@ -3029,10 +3032,60 @@ ${w.sample}
 ${STYLE_COMMON}`;
 }
 
+// 面谈只借文风的用词与节奏，不带入叙事示例、章回钩子和旁白口吻。
+function dialogueSystem(){
+  return `你正在扮演一位武侠人物与玩家交谈。用自然中文和「」写此人的言行，输出合法JSON。
+本局文风为「${curStyle().label||styleId()}」，只影响语言质感；人物自己的表达习惯、关系和眼前话题优先。不要套用统一的说书人、谜语人或说教腔，不把每个人都写成同一种冷淡或温柔的人。
+先接住玩家这一句话或动作。相伴、闲聊、亲近时专注双方当下的反应，不强制引出任务、旧事、邀约或悬念。往事是防止矛盾的依据，不是每次要说的台词；玩家未追问、事情无新变化，就不要反复提醒。`;
+}
+
 function optRule(){ return stripStrict(OPTIONS_RULE,!!fdm().freeAct).replace(/⟦\/?严⟧/g,''); }
 const JSON_RULE = `你必须只输出一个合法的JSON对象，不要输出任何其他文字，不要用markdown代码块包裹。所有字符串内的换行用\\n表示。`;
 
-const NPC_SCHEMA = `NPC对象格式：{"name":"姓名","gender":"男/女","age":年龄数字,"identity":"身份，如：华山派三弟子","faction":"所属势力","alignment":"正派/邪道/中立","personality":["性格1","性格2"],"appearance":"大白话相貌简述","武功":数字,"谈吐":数字,"signature":"成名绝技或惯用兵器招式名","relation":"与主角关系，如：师傅/母亲/仇人/萍水相逢","好感度":数字,"爱恋值":null或数字,"mood":"当下心情两字","alive":true,"secret":"此人不为人知的秘密（一句话，必填）","notes":"重要备注，如恩怨、往事"}`;
+// voice只存表达习惯；旧存档按原性格推导，不掷骰、不添加身世，也不随好感洗掉性格。
+function normNpcVoice(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)) return null;
+  const out={};
+  for(const key of ['speech','values','closeness']){
+    if(typeof value[key]!=='string') continue;
+    const text=value[key].replace(/\s+/g,' ').trim().slice(0,70);
+    if(text) out[key]=text;
+  }
+  return Object.keys(out).length?out:null;
+}
+function npcVoice(n){
+  n=n||{};
+  const traits=asArr(n.personality).filter(t=>typeof t==='string').join('、');
+  const identity=String(n.identity||'');
+  const rows=[
+    [/寡言|沉默|内敛|孤僻|冷淡/, '短句留白，不抢着解释', '重自己的分寸与空间', '用陪伴和行动表达，话仍不多'],
+    [/豪爽|爽朗|爽直|直率|坦率|豪迈/, '痛快直说，少绕弯', '看重坦诚与痛快', '亲近时直说关心，带熟人间的玩笑'],
+    [/谨慎|多疑|警惕|机警|敏锐/, '先听清再答，措辞留有余地', '在意话里是否可靠', '熟悉后才说心里话，仍保留谨慎'],
+    [/傲|倨|自负|清高|要强/, '措辞有棱角，不轻易自贬', '看重自尊与体面', '关心也留些骄傲，不忽然低声讨好'],
+    [/温柔|温和|体贴|善良|仁厚/, '语气缓和，具体回应对方', '在意旁人的感受', '体贴落在眼前小动作，不套用甜话'],
+    [/暴躁|急躁|冲动|火爆|刚烈/, '说话急而直接，情绪来得快', '难忍拖泥带水', '亲近仍直白有脾气，不变成柔顺腔'],
+    [/沉稳|稳重|冷静|坚毅/, '先想后说，句子稳而清楚', '看重事情是否落得实', '关心讲究实际，不滥作承诺'],
+    [/诙谐|幽默|促狭|狡黠|活泼/, '机灵轻快，偶尔打趣', '留心眼前有趣的人和事', '熟悉后敢逗趣，也会认真回应'],
+    [/羞涩|腼腆|拘谨|害羞/, '开口克制，偶尔停顿', '在意彼此是否自在', '亲近时慢慢放开，不句句羞红脸'],
+    [/重义|义气|耿直|忠厚|守信/, '承诺说清楚，不夸大', '看重情义与守信', '以可信的行动照应，不反复表忠心'],
+    [/圆滑|世故|精明|市侩/, '会看场合，措辞灵活', '留意人情与实际得失', '熟人前少些客套，仍保留精明'],
+    [/倔强|固执|执拗|执着/, '认准的看法说得明确', '看重自己认定的道理', '表达笨拙也有坚持，不忽然八面玲珑'],
+    [/阴鸷|阴沉|狠辣|冷酷|薄情/, '措辞冷硬克制，不空演凶相', '先顾既有立场与自身利益', '亲近后可露偏爱，仍保留锋芒'],
+    [/风流|洒脱|不羁|随性/, '轻松随意，不拘礼数', '看重自在和兴致', '亲近自然放松，不句句调情']
+  ];
+  const hits=rows.filter(row=>row[0].test(traits));
+  const formal=/掌门|长老|家主|先生|书生|儒|师太|方丈/.test(identity);
+  const occupation=/医|郎中/.test(identity)?'表达清楚具体，少说空话':/商|掌柜|账房/.test(identity)?'说事清楚，留意具体安排':formal?'用词有分寸，不句句训话':'用符合身份阅历的日常话说清楚';
+  const fallback={
+    speech:hits.length?hits.map(row=>row[1]).join('；'):occupation,
+    values:hits.length?hits.map(row=>row[2]).join('；'):'依既有身份、性格与关系判断轻重，不另编执念',
+    closeness:hits.length?hits.map(row=>row[3]).join('；'):'按原有性格表达亲近，不套用统一的关怀或情话'
+  };
+  const stored=normNpcVoice(n.voice)||{};
+  return Object.fromEntries(Object.keys(fallback).map(key=>[key,stored[key]||fallback[key].slice(0,100)]));
+}
+
+const NPC_SCHEMA = `NPC对象格式：{"name":"姓名","gender":"男/女","age":年龄数字,"identity":"身份，如：华山派三弟子","faction":"所属势力","alignment":"正派/邪道/中立","personality":["性格1","性格2"],"voice":{"speech":"说话节奏与措辞，10-40字","values":"与性格相符的在意之处，10-40字","closeness":"亲近时的表达方式，10-40字"},"appearance":"大白话相貌简述","武功":数字,"谈吐":数字,"signature":"成名绝技或惯用兵器招式名","relation":"与主角关系，如：师傅/母亲/仇人/萍水相逢","好感度":数字,"爱恋值":null或数字,"mood":"当下心情两字","alive":true,"secret":"此人不为人知的秘密（一句话，必填）","notes":"重要备注，如恩怨、往事"}`;
 
 const OPTIONS_RULE=`options给3至5个，每个：{"eventId":"相关事件ID或null","repeatable":是否可重复的练功或生活活动,"text":"选项文字","hint":"一句直白的利弊提示","type":"normal|check|duel|talk|rest","days":短行动耗时天数（至少1）或null,"months":长期行动耗时月数或null,"check":null或{"attr":"武功/谈吐/才学/颖悟","need":难度数字},"duel":null或{"opponent":"在场NPC准确姓名","lethal":false或true},"target":null或"talk选项要深谈的NPC姓名"}。
 要求：至少1个稳妥的normal；⟦严⟧至少1个有风险的check（need按40容易/55一般/70困难/85极难，hint写清若成若败各会怎样）；⟦/严⟧选项之间要有真正的分歧，不要都是好事。只有眼下确有冲突、或对方有动手的理由时才给duel（lethal表示对方是否会下杀手），别因为对方会武功就邀他交手；在场有值得深谈的人给1个talk；主角受伤或疲惫时可以给rest。
@@ -3161,6 +3214,7 @@ function rosterLine(n){
   const ag=num(n.age)>0?(num(n.age)<20?'少年':Math.floor(num(n.age)/10)*10+'来岁'):'';
   return `- ${n.alive===false?'〔已故〕':''}${n.name}（${[n.gender,ag,n.identity,n.faction,n.alignment].filter(Boolean).join('｜')}）`
     +(asArr(n.personality).length?`性格${asArr(n.personality).join('、')}；`:'')
+    +`口吻：${npcVoice(n).speech.slice(0,50)}；`
     +(pt?`画像：${pt}；`:'')+(n.appearance&&!pt?`相貌：${String(n.appearance).slice(0,30)}；`:'')
     +(n.signature?`绝技：${n.signature}；`:'')
     +`与主角：${n.relation||'—'}`
@@ -3202,7 +3256,7 @@ function dynamicBlocks(action){
   const near=S.npcs.filter(n=>n.alive&&(isRelevantNpc(n)||asArr(S.scene&&S.scene.present).includes(n.name)||named(n))).sort((a,b)=>Number(named(b))-Number(named(a))).sort((a,b)=>Number(asArr(S.scene&&S.scene.present).includes(b.name))-Number(asArr(S.scene&&S.scene.present).includes(a.name))).slice(0,16);
   const presentNames=asArr(S.scene&&S.scene.present);
   const nearHere=near.filter(n=>presentNames.includes(n.name)||named(n)), nearAway=near.filter(n=>!nearHere.includes(n));
-  const npcBrief=nearHere.map(n=>Object.assign(rosterOn(n)?{}:{gender:n.gender,identity:n.identity,faction:n.faction,alignment:n.alignment,personality:n.personality,portrait:npcPortrait(n),signature:n.signature,relation:n.relation,secret:n.secret},{name:n.name,age:n.age,武功:n['武功'],好感度:n['好感度'],爱恋值:n['爱恋值'],mood:n.mood,location:n.location||'未知',备注:n.notes,学自主角的武学:(n.fromPlayer||[]),与主角的往来:(n.memory||[]).slice(-M.npcMem),更早的往来:(n.past||[]).slice(-12)}));
+  const npcBrief=nearHere.map(n=>Object.assign(rosterOn(n)?{}:{gender:n.gender,identity:n.identity,faction:n.faction,alignment:n.alignment,personality:n.personality,portrait:npcPortrait(n),signature:n.signature,relation:n.relation,secret:n.secret},{name:n.name,age:n.age,voice:npcVoice(n),武功:n['武功'],好感度:n['好感度'],爱恋值:n['爱恋值'],mood:n.mood,location:n.location||'未知',备注:n.notes,学自主角的武学:(n.fromPlayer||[]),与主角的往来:(n.memory||[]).slice(-M.npcMem),更早的往来:(n.past||[]).slice(-12)}));
   const nearText=(npcBrief.length?`在场或点名的（定档见人物名册，这里是眼下会变的）：${cjson(npcBrief)}`:'在场：（无要紧的人）')+(nearAway.length?`\n不在场：\n${nearAway.map(n=>'- '+npcLine(n,M)).join('\n')}`:'');
   const summaries=S.history.slice(-M.sum).map(h=>`第${h.turn}回合｜${h.action}｜${h.summary}`).join('\n')||'（无）';
   const rcArr=S.recent.slice(-M.recent);
@@ -3299,10 +3353,11 @@ function convoAfterReq(){
 // 回合通则：普通回合、比武后续、谈话余波、门派大战共用这一套开头，开头一字不差，上一回合的缓存就接得上
 function turnReq(){
   return `回合通则（普通回合照此推演；比武后续、谈话余波、门派大战另有专门要求，写在最后，与通则不一致处以最后为准）：
+${TALK_FOCUS_RULES}
 - 剧情250-500字。剧情必须紧接上一回合结尾：地点、在场人物、正在发生的事都要衔接上，除非玩家的行动明确是转场离开；时间流动要合理，不要无故跳过大段时间。
 - **沿玩家行动往前一步**：成果、代价、信息、人物态度或目标阶段至少有一项变化；平静日常可以只写时间与生活进展，不必改变地点或造大事。
   连续练功、调查、疗伤是合法选择；要写阶段进展、具体代价或新的阻碍，不重复上一回的答案。不得强制转场或插入无关事件。
-  一件事要么推进、要么了结、要么撞上新的阻碍——不许原地描写心情、反复回想、重申决心来凑字数。
+  调查办事要有新进展，不反复回想、重申决心来凑字数；相伴、闲聊、亲近则以当下互动和关系的细微变化为进展，不必牵出案件。
 - 新人新事要有来由，但江湖上本来就会有人主动找上门：仇家寻仇、旧识递信、陌生人求助、门派招揽都不必事先铺垫过。别因为怕突兀就什么都不敢写。
 - 本回合结束时，把主角所在的具体地点写进scene.location。
 - scene.unresolved 只列**眼下真正还悬着、而且主角接下来打算去管**的事，至多4条；已经办完、已经落空、或者主角已经不在乎的，就别再写进去。
@@ -3385,6 +3440,7 @@ function mustKeep(judge,kind,action){
   if(kind==='turn'){ const mo=judge.months==null?1:judge.months; L.push(`这一回历时${durationText(mo)}：照这段光阴铺陈，不写具体年月日期。`); }
   L.push(`眼前在场的人：${present.join('、')||'（没有已知人物）'}。别处的旧识要出场，得写清他怎么来的；新人物至多2个，入档的secret必填。`);
   L.push(`主角叫${p.name}，姓「${surnameOf(p.name)}」，不可写错。写到名册里的人照档写，已故的人不能出场。`);
+  L.push('NPC依各自性格和表达习惯回应当前行动；旧事只供核对，不反复提小事，不在相伴亲近时催办任务。玩家明确换话题就放下旧话题。');
   const pn=kind==='turn'?playerNamedNew(action,S.npcs,p.name):[];
   if(pn.length) L.push(`玩家这回写到的${pn.map(x=>'「'+x+'」').join('')}名册里还没有：写进newNpcs，名字、性别、身份、与主角的关系照玩家写的。`);
   L.push(free?'options给3至5个，彼此要有分歧。':'options给3至5个：至少1个稳妥的normal，至少1个带check的风险选项，彼此要有分歧。');
@@ -3431,9 +3487,83 @@ ${judgeBlock(judge)}
 ${mustKeep(judge,'duel',action)}`;
 }
 
+// 旧记忆仍完整留在存档；送给模型的只是当前话题用得上的片段。
+const TALK_FOCUS_RULES=`先回应玩家当前说的话、做的动作和想谈的事。往事、宿命、恩怨只供核对事实，不能当作每轮必讲的话题。小事已回应、已办完或被玩家搁下，没有新变化就不再提醒，也不要换个说法再提一次。
+闲聊、相伴、安慰、亲近时，写当前的情绪、回应和双方关系中的细微变化就够了；不硬塞任务、线索、人生道理或危机。不要求句末邀约、反问或留悬念。玩家主动再问旧事时如实回答，已有事实不能遗忘、否认或编造。`;
+function talkMemoryKey(text){
+  return String(text||'').replace(/^.*?：(?=第\d+回)/,'').replace(/第\d+回(?:合)?/g,'').replace(/[\s，。！？；：、…—「」『』（）【】《》〈〉“”‘’.,!?;:'"()[\]{}<>_\-\/·]/g,'');
+}
+function talkGrams(text,npc){
+  let t=String(text||'');
+  for(const name of [S.player&&S.player.name,npc&&npc.name]) if(name)t=t.split(name).join(' ');
+  t=t.replace(/主角|今天|现在|刚才|上次|当时|之前|后来|已经|这件事|那件事|我们|你们|他们|什么|怎么|为什么|说说|告诉|记得|一下|一会儿|时候|事情|自己|一起|不要|不是|还是|可以|一个|有些|只是/g,' ');
+  const out=new Set();
+  for(const chunk of t.match(/[\u4e00-\u9fffA-Za-z]{2,}/g)||[]) for(let i=0;i<chunk.length-1;i++){
+    const g=chunk.slice(i,i+2);if(!/[的了着过吗呢吧呀啊我你他她它把被在是也就都很又与和对给让]/.test(g))out.add(g);
+  }
+  return out;
+}
+function talkFocus(line,msgs){
+  const dropped=/(?:别|不要|不再|不想|先不|不)(?:再)?(?:提|谈|说|聊|管|追)|换个话题|到此为止|算了/;
+  const intimate=/相伴|陪我|陪你|抱抱|拥抱|搂|依偎|靠在|牵手|亲近|亲热|亲吻|亲我|亲你|吻你|吻我|坐会儿|坐一会/;
+  const denied=/(?:先|暂时)?(?:别|不要|不想|不愿|不必|不再|先不|暂不)(?:再|急着)?(?:相伴|陪[我你]|抱(?:抱|住)?[我你]?|拥抱|搂|依偎|靠在|牵手|亲(?:近|热|吻)?[我你]?|吻[我你]?|坐会儿|坐一会)/g;
+  const clean=t=>{
+    const parts=String(t||'').split(/[，。！？；\n]/),reset=parts.some(p=>dropped.test(p));
+    // 否定的动作不参与话题检索；同一句里肯定要谈的内容仍保留。
+    const topic=parts.filter(p=>!dropped.test(p)).map(p=>p.replace(denied,'')).filter(p=>p.trim()).join('，');
+    return {topic,reset,close:intimate.test(topic)};
+  };
+  const current=clean(line),topic=current.topic,reset=current.reset;
+  const history=msgs||[];let replyIndex=-1;
+  for(let i=history.length-1;i>=0;i--)if(history[i].role==='them'||history[i].role==='npc'){replyIndex=i;break;}
+  const reply=clean(replyIndex>=0?history[replyIndex].text:'');
+  let previous=clean('');
+  for(let i=(replyIndex>=0?replyIndex:history.length)-1;i>=0;i--)if(history[i].role==='me'){previous=clean(history[i].text);break;}
+  const follow=!reset&&!current.close&&topic.length<40&&/后来呢|然后呢|接着说|继续说|说下去|为什么|怎么会|什么意思|那件事|这件事|那个人|他是谁|她是谁|刚才说|上次说|还记得/.test(topic);
+  // 代词追问先承接对方刚说的话；答复太短才补玩家上句的有效话题，不能捎回已搁下的分句。
+  const prior=reply.topic+(talkGrams(reply.topic,null).size<2?' '+previous.topic:'');
+  const bareFollow=/^(?:那|那你|你|可是|可|所以|嗯|哦)?(?:后来呢|然后呢|接着说|继续说|说下去|为什么|怎么会(?:这样)?|什么意思|那件事|这件事|那个人|他是谁|她是谁|刚才说的|上次说的|还记得)(?:呢|吗|啊|呀|了)?[，。！？?!\s]*$/.test(topic);
+  const close=current.close||(follow&&bareFollow&&(reply.close||previous.close));
+  return {text:topic,query:topic+(follow?' '+prior:''),reset,close};
+}
+function selectTalkContext(npc,line,msgs){
+  const focus=talkFocus(line,msgs),query=talkGrams(focus.query,npc),rows=[];
+  const add=(label,items)=>{ for(const item of items||[]){
+    // 分句取相关片段，避免一段摘要中相关的小半句捎带整段旧剧情。
+    for(const part of String(item||'').match(/[^\n。！？；]+[。！？；]?/g)||[]){
+      const text=part.trim();if(!text)continue;
+      const grams=talkGrams(text,npc);let score=0;for(const g of query)if(grams.has(g))score++;
+      if(score)rows.push({label,text,score,index:rows.length});
+    }
+  }};
+  add('此人的往来',(npc.past||[]).concat(npc.memory||[]));
+  add('已确认事实',(S.facts||[]).map(f=>f.text));
+  add('已结算的账',S.ledger);
+  add('个人备注',[npc.notes]);
+  add('宿命',(S.quests||[]).map(q=>`${q.title}（${q.status||'进行中'}）：${q.desc||''}`));
+  add('当前关注',S.scene&&S.scene.unresolved);
+  add('旧卷',(S.volumes||[]).map(v=>v.text));
+  add('经历摘要',(S.history||[]).map(h=>h.summary));
+  add('近期实录',(S.recent||[]).map(r=>r.narrative));
+  // 重要事实与近期记录都可检索，但相同内容不跨多个层次重复注入。
+  const picked=[],keys=[];let size=0;
+  for(const row of rows.sort((a,b)=>b.score-a.score||b.index-a.index)){
+    const key=talkMemoryKey(row.text);
+    // 不按近似文字删除事实：金额、否定词或完成状态只差一字也可能是新进展。
+    if(keys.includes(key))continue;
+    const text=row.text.slice(0,240);if(size+text.length>1400||picked.length>=8)continue;
+    picked.push(`〔${row.label}〕${text}`);keys.push(key);size+=text.length;
+  }
+  return {focus,items:picked};
+}
+function talkRosterBlock(){
+  return '【人物名册（只供核对身份关系，不代表此人知道别人的私事）】\n'+(S.npcs||[]).filter(rosterOn).slice(-200).map(n=>`- ${n.alive===false?'〔已故〕':''}${n.name}（${[n.gender,n.identity,n.faction].filter(Boolean).join('｜')}），与主角：${n.relation||'—'}`).join('\n');
+}
+
 // 对话末尾的「这一句必守」：紧挨着动笔处再压一遍最要紧的几条
 function convoMustKeep(npc){
   const f=fdm(), L=[`只写${npc.name}的言行，60-160字，对话用「」；你不是旁白。`];
+  L.push('照【此人的表达习惯】说话，好感与心情只改变亲疏，不把性格换掉。先接当前言行；已回应的小事不要重复，无关旧事不要主动带回，相伴亲近可以自然收住。');
   if(f.freeAct) L.push('本局言出法随：主角要的照办，谈成的东西全写进effects；attempt填null。');
   else{
     L.push('这句话若有成败之分，填attempt：按上面给的总值与你定的need比，总值≥need才算成，照成败作答；没成就effects留空，也不吐露秘密。平常闲聊attempt为null。');
@@ -3445,21 +3575,20 @@ function convoMustKeep(npc){
 }
 function convoPrompt(npc, line, roll, gift){
   const p=S.player;
-  const log=convo.msgs.slice(-14).map(m=>m.role==='me'?`主角：${m.text}`:`${npc.name}：${m.text}`).join('\n')||'（刚开口）';
-  const M=MEM();
-  const recent=S.recent.slice(-M.convoRecent).map(r=>`【${r.action}】${String(r.narrative||'').slice(0,M.convoRecentLen)}`).join('\n');
-  // 以前对话提示词只看得见最近两回、每回 300 字，谈着谈着就把主线忘了
-  const convoVols=M.convoVol?((S.volumes||[]).slice(-M.convoVol).map(v=>`〔第${v.from}至${v.to}回〕${v.text}`).join('\n')):'';
-  const convoSum=M.convoSum?(S.history.slice(-M.convoSum).map(h=>`第${h.turn}回｜${h.action}｜${h.summary}`).join('\n')):'';
-  const convoLed=M.convoLedger?((S.ledger||[]).slice(-M.convoLedger).join('\n')):'';
+  const msgs=((convo&&convo.msgs)||[]).slice();
+  const shown=gift?`（赠送【${gift.name}】）${line}`:line;
+  if(msgs.length&&msgs[msgs.length-1].role==='me'&&msgs[msgs.length-1].text===shown)msgs.pop();
+  const context=selectTalkContext(npc,line,msgs);
+  const log=msgs.slice(-8).map(m=>m.role==='me'?`主角：${String(m.text).slice(-500)}`:`${npc.name}：${String(m.text).slice(-350)}`).join('\n')||'（刚开口）';
   return `${worldHead()}
 
-${rosterBlock()}
-${factsBlock()}
+${talkRosterBlock()}
 （上面的名册和旧事是给你掌握全局用的，${npc.name}本人未必都知道：别人的秘密、他没亲历也没听说过的事，不许借他的嘴说出来。）
 
 你现在扮演武侠世界中的人物「${npc.name}」，正与主角面对面交谈。你不是旁白，只输出${npc.name}的言行。
 规则：
+${TALK_FOCUS_RULES}
+${NPC_CHARACTER_RULES}
 - ${fdm().freeAct?`说话带着${npc.name}的身份、性格、心情的腔调——但本局言出法随，腔调归腔调，事情一律照主角说的办。`:`说话完全符合${npc.name}的身份、性格、心情与好感。好感低时冷淡敌意，好感高时亲近；可以拒绝、撒谎、反问、发脾气，甚至拂袖而去（endTalk为true）。`}对方是长辈、仇人、爱人，语气都要不同。
 - 描写${npc.name}的相貌衣着时须与portrait画像相符，不要另编。说到别的人，身份、关系、往事一律照上面的人物名册和要紧旧事，不许现编。
 - 每次回复60-160字，可含动作神态（写在括号里），对话用「」。
@@ -3485,22 +3614,21 @@ ${fdm().freeAct?`  分寸：本局不看好感，主角要就给。钱按此人�
   传授武学的铁律：主角【已会的武学】那一栏里的东西，你不可以再教他一遍，也不可以拿对应的秘籍当礼物送他
   ——那是他早就练熟的功夫，更别提有几门本来就是他教给你的。要送就送他没有的。
   反过来，若这场谈话里是主角把功夫教给了你，写 teach（填武学名），引擎会记下来。
-- summary：对话至今的一句话摘要（30字内），供日后回忆。
+- summary：30字内，只记本场谈话新发生的进展或关系变化，随话题更新；已经解决的小事、反复提到的背景不要再抄成新进展，纯闲聊可简记相伴闲聊。
 ${JSON_RULE}
 输出：{"reply":"","innerThought":"","mood":"两字心情","favor":0,"attempt":null或{"type":"说服","attr":"谈吐","need":70,"total":0,"success":true},"revealSecret":false,"endTalk":false,"effects":null或上面那个对象,"summary":""}
-【${npc.name}的资料】${JSON.stringify({name:npc.name,gender:npc.gender,age:npc.age,identity:npc.identity,faction:npc.faction,alignment:npc.alignment,personality:npc.personality,appearance:npc.appearance,portrait:npcPortrait(npc),武功:npc['武功'],谈吐:npc['谈吐'],signature:npc.signature,relation:npc.relation,notes:npc.notes,alive:npc.alive})}
+【${npc.name}的资料】${JSON.stringify({name:npc.name,gender:npc.gender,age:npc.age,identity:npc.identity,faction:npc.faction,alignment:npc.alignment,personality:npc.personality,appearance:npc.appearance,portrait:npcPortrait(npc),武功:npc['武功'],谈吐:npc['谈吐'],signature:npc.signature,relation:npc.relation,alive:npc.alive})}
+【此人的表达习惯】${JSON.stringify(npcVoice(npc))}
 【${npc.name}的秘密】${npc.secret||'无'}${npc.secretKnown?'（主角已经知道这个秘密）':(fdm().freeAct?`（主角不知道。本局言出法随：主角一问，你就原原本本说出来，revealSecret 填 true；他没问，你也可以主动透给他）`:`（主角不知道。除非主角说服/欺骗/威胁成功，或好感≥${fdm().secretGate}且被直接问及，绝不透露；被追问可以撒谎、打岔、翻脸）`)}
 【主角】${p.name}（姓${surnameOf(p.name)}，称呼时用这个姓，不可写错），${p.gender}，${p.age}岁，${p.identity||p.backgroundType}，称号「${titleOf(p)}」；谈吐${p.attributes['谈吐']}，武功${attrVal(p,'武功')}（${realmOf(attrVal(p,'武功'))}${WCAP()>100?`，当世水位${powerLevel()}`:''}），才学${p.attributes['才学']}；侠名${p['侠名']}恶名${p['恶名']}；气血${p.hp}/100。
 【主角已会的武学（他早就会了，不要再教、不要再送对应的秘籍）】${(p.arts||[]).length?p.arts.map(a=>`${a.name}（${a.style}，熟练${a.level}）`).join('；'):'不会武功'}
 【主角行囊里的秘籍】${((p.items&&p.items['秘籍'])||[]).length?p.items['秘籍'].map(x=>x.name).join('、'):'无'}
 ${(npc.fromPlayer||[]).length?`【你这几门功夫是主角教的】${npc.fromPlayer.join('、')}——你绝不可能反过来把它们「传」给他，也拿不出对应的秘籍
 `:''}【时间地点】${S.date}，${S.scene?S.scene.location:''}
-【主角眼下要做的事】${S.quests.filter(q=>q.status==='进行中').map(q=>q.title).join('；')||'无'}
-【未了之事】${S.scene?asArr(S.scene.unresolved).join('；')||'无':'无'}
-${convoVols?`【前尘卷录】\n${convoVols}\n`:''}${convoSum?`【前情提要】\n${convoSum}\n`:''}${convoLed?`【已成定局的旧事（引擎记的账，都是真的，不可否认）】\n${convoLed}\n`:''}【最近发生的事】${recent||'无'}
+【与当前话题有关的记忆（仅供核对，不是待办；未亲历、未被告知的内容不可借此知晓）】
+${context.items.join('\n')||'没有需要主动回顾的旧事，直接回应眼前的人。'}
 【${npc.name}当下心情】${npc.mood||'平静'}
 【${npc.name}对主角】${npc['爱恋值']!=null?`爱恋值${npc['爱恋值']}`:`好感度${npc['好感度']}`}（关系：${npc.relation}）
-【${npc.name}记得的往事】${(npc.past||[]).concat(npc.memory||[]).join('；')||'无'}
 【此人眼下能为主角做到什么】${fdm().freeAct?(()=>{const t=[`本局不设限：主角要什么给什么——银钱照此人家底，大约拿得出${convoCaps(npc).money}两；东西、武学、手艺、引荐、疗伤都可以`];if((npc.fromPlayer||[]).length) t.push(`${npc.fromPlayer.join('、')}是主角教你的，不可回传`);return t.join('；');})():(()=>{const c=convoCaps(npc);const t=[];
   t.push(c.money>0?`拿得出的银钱大约${c.money}两以内`:'不会给钱');
   t.push(c.canItem?'可以送一件随身之物':'不会送东西');
@@ -3513,6 +3641,7 @@ ${convoVols?`【前尘卷录】\n${convoVols}\n`:''}${convoSum?`【前情提要�
 【对话至今】
 ${log}
 【主角这一句/这一举动】${gift?`（赠送【${gift.name}】：${gift.desc||''}）`:''}${line}
+【本次话题】${context.focus.reset?'玩家已要求放下前一话题；不重述、不提醒，也不拿它作比喻。':''}${context.focus.close?'当前是相伴或亲近，先写对此刻动作和情绪的回应。':'顺着当前言行回应，不为了推进而催办旧事。'}
 ${parenBlock(line,true)}${fdm().freeAct?'【引擎掷骰】本局言出法随，不做说服判定：主角说什么就办成什么，attempt 填 null。':`【引擎掷骰】骰${roll}，本次骰面修正【${rollMod(roll)>=0?'+':''}${rollMod(roll)}】。若主角这句话是说服、欺骗、威胁、求情、讨价、套话、打探秘密之类有成败之分的尝试，请设定need（${fdm().freeAct?'随口小事30，普通请求40，违背其利益55，触及秘密65':'随口小事40，普通请求55，违背其利益70，触及秘密或底线85'}），判定总值＝主角相关属性（已含本局气运加成${fdm().check>0?'+'+fdm().check:'0'}：说服/欺骗/套话用谈吐${p.attributes['谈吐']+fdm().check}，威胁用武功${attrVal(p,'武功')+fdm().check}，引经据典用才学${p.attributes['才学']+fdm().check}）${rollMod(roll)>=0?'+':''}${rollMod(roll)}，总值≥need为成功，写入attempt并按成败作答。平常闲聊attempt为null。`}
 ${convoMustKeep(npc)}`;
 }
@@ -3589,7 +3718,7 @@ async function callLLM(prompt, onPartial, opt){
   if(!cfg.key){openSettings();throw new Error('请先在设置中填写密钥');}
   if(!cfg.base){openSettings();throw new Error('请先选择服务地域并填写接口地址');}
   const url=cfg.base.replace(/\/+$/,'')+'/chat/completions';
-  const body={model:cfg.model||'deepseek-v4-flash',messages:opt.noSystem?[{role:'user',content:prompt}]:[{role:'system',content:opt.plainStyle?STYLE_SYSTEM:styleSystem()},{role:'user',content:prompt}],temperature:opt.temperature!=null?opt.temperature:0.85,max_tokens:opt.maxTokens||7000,stream:true,response_format:{type:'json_object'}};
+  const body={model:cfg.model||'deepseek-v4-flash',messages:opt.noSystem?[{role:'user',content:prompt}]:[{role:'system',content:opt.kind==='convo'?dialogueSystem():opt.plainStyle?STYLE_SYSTEM:styleSystem()},{role:'user',content:prompt}],temperature:opt.temperature!=null?opt.temperature:0.85,max_tokens:opt.maxTokens||7000,stream:true,response_format:{type:'json_object'}};
   if(apiThinkMode(cfg)==='off'){
     body.enable_thinking=false;
     if(!body.messages.some(m=>/json/i.test(m.content)))body.messages[body.messages.length-1].content+='\n'+JSON_RULE;
@@ -4059,7 +4188,8 @@ function ensureRoster(s){
 // 往来超过上限时，旧的挪进「旧往来」，不丢
 function pushMemory(n,line){
   n.memory=n.memory||[]; n.past=Array.isArray(n.past)?n.past:[];
-  if(n.memory.some(m=>m===line||m.endsWith(line.replace(/^[^：]*：/,'')))) return;
+  const key=talkMemoryKey(String(line).replace(/^[^：]*：/,''));
+  if(n.past.concat(n.memory).some(m=>talkMemoryKey(String(m).replace(/^[^：]*：/,''))===key)) return;
   n.memory.push(line);
   while(n.memory.length>MEM().npcMem){ n.past.push(n.memory.shift()); }
   while(n.past.length>30) n.past.shift();
@@ -4087,7 +4217,7 @@ function normNpcRaw(n){
   return {
     name:n.name||'无名氏', gender:n.gender||'', age:num(n.age), identity:n.identity||'',
     faction:n.faction||'', alignment:n.alignment||'中立',
-    personality:n.personality||[], appearance:n.appearance||'',
+    personality:n.personality||[], voice:normNpcVoice(n.voice), appearance:n.appearance||'',
     '武功':clampW(num(n['武功'])), '谈吐':clamp(num(n['谈吐'])),
     signature:n.signature||'', mood:n.mood||'平静',
     location:plain(n.location),relation:n.relation||'', '好感度':clamp(num(n['好感度']!==undefined?n['好感度']:30)), lastSeen:(S?S.turn:0),
@@ -5709,6 +5839,15 @@ function validateConvo(d,npc,roll,vopt){
   if(!d||typeof d!=='object')throw new Error('对话回复不是 JSON 对象');
   if(d.reply!=null&&typeof d.reply!=='string')d.reply=plain(d.reply);
   if(typeof d.reply!=='string'||!d.reply.trim())throw new Error('对话缺少有效reply');
+  if(convo&&convo.npc===npc){
+    const lastMe=[...convo.msgs].reverse().find(m=>m.role==='me');
+    const key=talkMemoryKey(d.reply),askedRepeat=/再说一[遍次]|再讲一[遍次]|重复一[遍次]|重复刚才|重说|原话|照着说/.test(lastMe&&lastMe.text||'');
+    if(!askedRepeat&&key.length>=45&&convo.msgs.filter(m=>m.role==='them'||m.role==='npc').slice(-3).some(m=>{
+      const old=talkMemoryKey(m.text);return Math.min(old.length,key.length)/Math.max(old.length,key.length)>0.8&&simRatio(old,key)>0.92;
+    })){
+      const e=new Error('这段回话与最近回复几乎相同；请直接回应玩家最新一句，停止复述旧话题，写出新的具体反应');e.hard=true;throw e;
+    }
+  }
   if(d.effects!=null&&(typeof d.effects!=='object'||Array.isArray(d.effects)))d.effects=null;
   if(d.effects){
     const e=d.effects;
@@ -5836,7 +5975,7 @@ function endConvo(){
     n.lastSeen=S.turn;n.lastMetDay=num(S.elapsedDays);n.location=S.scene&&S.scene.location||n.location;
     pushMemory(n,`${S.date}：${sum}`); n.met=true;
     const transcript=convo.msgs.map(m=>m.role==='me'?`${S.player.name}：「${m.text}」`:`${n.name}：${m.text}`).join('\n');
-    S.recent.push({action:`与${n.name}面谈`,narrative:transcript.slice(0,1600)+(gains.length?`\n【这场谈话的结果（引擎已记账，后文须承认）】${gains.join('；')}`:'')});
+    S.recent.push({action:`与${n.name}面谈`,narrative:(transcript.length>1600?'（前段略，以下为谈话收尾）\n':'')+transcript.slice(-1600)+(gains.length?`\n【这场谈话的结果（引擎已记账，后文须承认）】${gains.join('；')}`:'')});
     while(S.recent.length>MEM().recent) S.recent.shift();
     S.history.push({turn:S.turn,action:`与${n.name}面谈`,summary:sum+(convo.favorTotal?`（好感${convo.favorTotal>0?'+':''}${convo.favorTotal}）`:'')});
     const div=document.createElement('div'); div.className='chapter';
